@@ -7,7 +7,7 @@
 
 import type { Browser, PuppeteerNode } from "puppeteer-core";
 import { existsSync, readdirSync } from "fs";
-import { join } from "path";
+import { basename, join } from "path";
 import { homedir } from "os";
 import { DEFAULT_CONFIG, type EngineConfig } from "../config.js";
 
@@ -33,6 +33,14 @@ export type CaptureMode = "beginframe" | "screenshot";
 export interface AcquiredBrowser {
   browser: Browser;
   captureMode: CaptureMode;
+}
+
+/**
+ * True when the binary is chrome-headless-shell (the only Chrome build that
+ * supports HeadlessExperimental.beginFrame).
+ */
+export function isHeadlessShellBinary(executablePath: string): boolean {
+  return /headless[-_]shell/i.test(basename(executablePath));
 }
 
 /**
@@ -102,7 +110,11 @@ export async function acquireBrowser(
   let captureMode: CaptureMode;
   let executablePath: string | undefined;
 
-  if (headlessShell && isLinux && !forceScreenshot) {
+  // The resolved path can also be a regular Chrome/Chromium (the CLI passes the
+  // system browser through PRODUCER_HEADLESS_SHELL_PATH). Those builds don't
+  // expose HeadlessExperimental.beginFrame, so only use BeginFrame when the
+  // binary really is chrome-headless-shell.
+  if (headlessShell && isHeadlessShellBinary(headlessShell) && isLinux && !forceScreenshot) {
     captureMode = "beginframe";
     executablePath = headlessShell;
   } else {

@@ -208,13 +208,20 @@ function extractRequestedFontFamilies(html: string): Map<string, string> {
   return requested;
 }
 
-function buildFontFaceRule(familyName: string, src: string, weight: string, style: string): string {
+function buildFontFaceRule(
+  familyName: string,
+  src: string,
+  weight: string,
+  style: string,
+  unicodeRange?: string,
+): string {
   return [
     "@font-face {",
     `  font-family: "${familyName}";`,
     `  src: url("${src}") format("woff2");`,
     `  font-style: ${style};`,
     `  font-weight: ${weight};`,
+    ...(unicodeRange ? [`  unicode-range: ${unicodeRange};`] : []),
     "  font-display: block;",
     "}",
   ].join("\n");
@@ -245,7 +252,15 @@ async function buildFontFaceCss(requestedFamilies: Map<string, string>): Promise
     const googleFaces = await fetchGoogleFont(originalCaseFamily);
     if (googleFaces.length > 0) {
       for (const face of googleFaces) {
-        rules.push(buildFontFaceRule(originalCaseFamily, face.dataUri, face.weight, face.style));
+        rules.push(
+          buildFontFaceRule(
+            originalCaseFamily,
+            face.dataUri,
+            face.weight,
+            face.style,
+            face.unicodeRange,
+          ),
+        );
       }
       continue;
     }
@@ -305,15 +320,51 @@ function fontCacheDir(slug: string): string {
   return dir;
 }
 
-function cachedWoff2Path(slug: string, weight: string, style: string): string {
-  return join(fontCacheDir(slug), `${weight}-${style}.woff2`);
+function cachedWoff2Path(slug: string, weight: string, style: string, subset: string): string {
+  // Google Fonts splits each weight/style into several unicode-range subsets
+  // (latin, latin-ext, cyrillic, ...). The subset must be part of the cache key,
+  // otherwise every subset of a face overwrites/reuses the same file and the
+  // basic Latin glyphs can go missing.
+  return join(fontCacheDir(slug), `${weight}-${style}-${subset}.woff2`);
 }
 
 type GoogleFontFace = {
   weight: string;
   style: string;
   dataUri: string;
+  unicodeRange?: string;
 };
+
+type ParsedGoogleFace = {
+  weight: string;
+  style: string;
+  url: string;
+  subset: string;
+  unicodeRange?: string;
+};
+
+/**
+ * Parse the CSS returned by the Google Fonts css2 API into individual faces.
+ * Each @font-face block is preceded by a `/* subset-name *\/` comment and
+ * carries its own unicode-range.
+ */
+export function parseGoogleFontsCss(cssText: string): ParsedGoogleFace[] {
+  const faces: ParsedGoogleFace[] = [];
+  const blockRegex = /(?:\/\*\s*([\w-]+)\s*\*\/\s*)?@font-face\s*\{([^}]*)\}/gi;
+  let index = 0;
+  for (const match of cssText.matchAll(blockRegex)) {
+    const body = match[2] || "";
+    const style = /font-style:\s*(normal|italic)/i.exec(body)?.[1] || "normal";
+    const weight = /font-weight:\s*(\d+)/i.exec(body)?.[1] || "400";
+    const url = /src:\s*url\(([^)]+)\)\s*format\(['"]woff2['"]\)/i.exec(body)?.[1] || "";
+    const unicodeRange = /unicode-range:\s*([^;]+);/i.exec(body)?.[1]?.trim();
+    if (!url) continue;
+    const subset = (match[1] || `subset${index}`).toLowerCase().replace(/[^a-z0-9-]/g, "");
+    index++;
+    faces.push({ weight, style, url, subset, unicodeRange });
+  }
+  return faces;
+}
 
 async function fetchGoogleFont(familyName: string): Promise<GoogleFontFace[]> {
   const slug = fontSlug(familyName);
@@ -333,25 +384,15 @@ async function fetchGoogleFont(familyName: string): Promise<GoogleFontFace[]> {
     return [];
   }
 
-  // Parse @font-face blocks from the CSS response
-  const faceRegex =
-    /@font-face\s*\{[^}]*font-style:\s*(normal|italic)[^}]*font-weight:\s*(\d+)[^}]*src:\s*url\(([^)]+)\)\s*format\(['"]woff2['"]\)[^}]*\}/gi;
-
   const faces: GoogleFontFace[] = [];
 
-  for (const match of cssText.matchAll(faceRegex)) {
-    const style = match[1] || "normal";
-    const weight = match[2] || "400";
-    const woff2Url = match[3] || "";
-
-    if (!woff2Url) continue;
-
-    const cachePath = cachedWoff2Path(slug, weight, style);
+  for (const parsed of parseGoogleFontsCss(cssText)) {
+    const cachePath = cachedWoff2Path(slug, parsed.weight, parsed.style, parsed.subset);
 
     // Check cache first
     if (!existsSync(cachePath)) {
       try {
-        const fontRes = await fetch(woff2Url);
+        const fontRes = await fetch(parsed.url);
         if (!fontRes.ok) continue;
         const buffer = Buffer.from(await fontRes.arrayBuffer());
         writeFileSync(cachePath, buffer);
@@ -362,7 +403,12 @@ async function fetchGoogleFont(familyName: string): Promise<GoogleFontFace[]> {
 
     const fontBytes = readFileSync(cachePath);
     const dataUri = `data:font/woff2;base64,${fontBytes.toString("base64")}`;
-    faces.push({ weight, style, dataUri });
+    faces.push({
+      weight: parsed.weight,
+      style: parsed.style,
+      dataUri,
+      unicodeRange: parsed.unicodeRange,
+    });
   }
 
   if (faces.length > 0) {
