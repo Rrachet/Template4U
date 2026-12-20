@@ -1,0 +1,39 @@
+{
+  "$schema": "https://hyperframes.heygen.com/schema/registry-item.json",
+  "name": "social-reel",
+  "type": "hyperframes:example",
+  "title": "Social Reel",
+  "description": "Vertical 9:16 reel with voiceover, word-synced captions and push transitions",
+  "dimensions": {
+    "width": 1080,
+    "height": 1920
+  },
+  "duration": 14.6,
+  "files": [
+    {
+      "path": "index.html",
+      "target": "index.html",
+      "type": "hyperframes:composition"
+    },
+    {
+      "path": "narration.wav",
+      "target": "narration.wav",
+      "type": "hyperframes:asset"
+    },
+    {
+      "path": "script.txt",
+      "target": "script.txt",
+      "type": "hyperframes:asset"
+    },
+    {
+      "path": "scripts/build_voice.py",
+      "target": "scripts/build_voice.py",
+      "type": "hyperframes:asset"
+    },
+    {
+      "path": "README.md",
+      "target": "README.md",
+      "type": "hyperframes:asset"
+    }
+  ]
+}

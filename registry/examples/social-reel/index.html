@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      /* Palette: warm dark. bg #16120F · fg #F4EDE3 · accent #FF6A2B · muted #9A8C80 */
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: #16120f;
+        color: #f4ede3;
+        font-family: "Anton", sans-serif;
+      }
+      #root {
+        position: relative;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: #16120f;
+      }
+
+      /* ---------- persistent background layer ---------- */
+      .glow {
+        position: absolute;
+        width: 1500px;
+        height: 1500px;
+        left: -210px;
+        top: 80px;
+        border-radius: 50%;
+        background: radial-gradient(
+          circle,
+          rgba(255, 106, 43, 0.2) 0%,
+          rgba(255, 106, 43, 0.06) 40%,
+          rgba(22, 18, 15, 0) 70%
+        );
+        z-index: 0;
+      }
+      .vignette {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(
+          ellipse at 50% 45%,
+          rgba(22, 18, 15, 0) 55%,
+          rgba(10, 8, 6, 0.75) 100%
+        );
+        z-index: 40;
+        pointer-events: none;
+      }
+      .rail {
+        position: absolute;
+        left: 90px;
+        right: 90px;
+        top: 150px;
+        height: 2px;
+        background: rgba(244, 237, 227, 0.14);
+        z-index: 30;
+      }
+      .rail-fill {
+        width: 100%;
+        height: 100%;
+        background: #ff6a2b;
+        transform-origin: left center;
+        transform: scaleX(0);
+      }
+
+      /* ---------- scenes ---------- */
+      .scene {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        z-index: 1;
+      }
+      .scene + .scene {
+        opacity: 0;
+      }
+      .scene-content {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        width: 100%;
+        height: 100%;
+        padding: 220px 90px 760px;
+        gap: 28px;
+        box-sizing: border-box;
+        position: relative;
+        z-index: 2;
+      }
+      .ghost {
+        position: absolute;
+        right: -60px;
+        top: 120px;
+        font-family: "Anton", sans-serif;
+        font-size: 980px;
+        line-height: 1;
+        color: rgba(244, 237, 227, 0.05);
+        z-index: 1;
+      }
+      .label {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 30px;
+        font-weight: 500;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: #9a8c80;
+      }
+      .label b {
+        color: #ff6a2b;
+        font-weight: 700;
+      }
+      .serif {
+        font-family: "Instrument Serif", serif;
+        font-style: italic;
+        font-weight: 400;
+        font-size: 96px;
+        line-height: 1.05;
+        color: #f4ede3;
+      }
+      .display {
+        font-family: "Anton", sans-serif;
+        text-transform: uppercase;
+        line-height: 0.92;
+        letter-spacing: -0.01em;
+        color: #f4ede3;
+      }
+      .accent {
+        color: #ff6a2b;
+      }
+      .nowrap {
+        white-space: nowrap;
+      }
+
+      /* scene 1 */
+      #s1 .big {
+        font-size: 300px;
+      }
+      .strike-wrap {
+        position: relative;
+        align-self: flex-start;
+      }
+      .strike {
+        position: absolute;
+        left: -16px;
+        right: -16px;
+        top: 52%;
+        height: 26px;
+        background: #f4ede3;
+        transform-origin: left center;
+      }
+
+      /* scene 2 */
+      #s2 .row {
+        display: flex;
+        align-items: flex-end;
+        gap: 40px;
+      }
+      #s2 .three {
+        font-size: 640px;
+        line-height: 0.8;
+      }
+      #s2 .stack {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        padding-bottom: 30px;
+      }
+      #s2 .rules {
+        font-size: 200px;
+      }
+
+      /* rule scenes */
+      .rule-title {
+        font-size: 176px;
+        max-width: 900px;
+      }
+      .dots {
+        display: flex;
+        gap: 14px;
+      }
+      .dot {
+        width: 120px;
+        height: 12px;
+        border-radius: 6px;
+        background: rgba(244, 237, 227, 0.16);
+      }
+      .dot.on {
+        background: #ff6a2b;
+      }
+      .meter {
+        width: 900px;
+        height: 22px;
+        border-radius: 11px;
+        background: rgba(244, 237, 227, 0.12);
+        overflow: hidden;
+      }
+      .meter-fill {
+        width: 100%;
+        height: 100%;
+        background: #ff6a2b;
+        transform-origin: left center;
+        transform: scaleX(0);
+      }
+      .meter-labels {
+        display: flex;
+        justify-content: space-between;
+        width: 900px;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 28px;
+        color: #9a8c80;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* CTA */
+      #s6 .cta-row {
+        display: flex;
+        align-items: center;
+        gap: 50px;
+      }
+      .bookmark {
+        width: 170px;
+        height: 240px;
+        background: #ff6a2b;
+        clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+        flex: none;
+      }
+      #s6 .save {
+        font-size: 250px;
+      }
+
+      /* ---------- captions ---------- */
+      #captions {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 1250px;
+        height: 220px;
+        z-index: 50;
+      }
+      .cg {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        height: 220px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        padding: 0 90px;
+        font-family: "Anton", sans-serif;
+        font-size: 92px;
+        line-height: 1;
+        text-transform: uppercase;
+        opacity: 0;
+        overflow: visible;
+      }
+      .cw {
+        display: inline-block;
+        margin: 0 14px;
+        opacity: 0.38;
+        color: #f4ede3;
+        text-shadow: 0 6px 30px rgba(10, 8, 6, 0.7);
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="14.6"
+      data-width="1080"
+      data-height="1920"
+    >
+      <div class="glow" id="glow"></div>
+      <div class="rail"><div class="rail-fill" id="rail"></div></div>
+
+      <!-- Scene 1: hook -->
+      <div class="scene" id="s1">
+        <div class="ghost" id="s1-ghost">?</div>
+        <div class="scene-content">
+          <div class="label" id="s1-label"><b>●</b> Focus, fixed</div>
+          <div class="serif" id="s1-serif">Most people try to</div>
+          <div class="display big" id="s1-focus">Focus</div>
+          <div class="strike-wrap" id="s1-harder-wrap">
+            <div class="display big accent" id="s1-harder">Harder.</div>
+            <div class="strike" id="s1-strike"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scene 2: promise -->
+      <div class="scene" id="s2">
+        <div class="scene-content">
+          <div class="label" id="s2-label">What actually works</div>
+          <div class="row">
+            <div class="display three accent" id="s2-three">3</div>
+            <div class="stack">
+              <div class="display rules" id="s2-rules">Rules</div>
+              <div class="serif" id="s2-serif">that actually work.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scene 3: rule 1 -->
+      <div class="scene" id="s3">
+        <div class="ghost" id="s3-ghost">1</div>
+        <div class="scene-content">
+          <div class="label" id="s3-label">Rule <b>01</b> / 03</div>
+          <div class="display rule-title" id="s3-title">
+            Phone in <span class="accent">another</span> room
+          </div>
+          <div class="serif" id="s3-serif">Out of sight, out of reach.</div>
+          <div class="dots" id="s3-dots">
+            <div class="dot on"></div>
+            <div class="dot"></div>
+            <div class="dot"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scene 4: rule 2 -->
+      <div class="scene" id="s4">
+        <div class="ghost" id="s4-ghost">2</div>
+        <div class="scene-content">
+          <div class="label" id="s4-label">Rule <b>02</b> / 03</div>
+          <div class="display rule-title" id="s4-title">
+            One tab. <span class="accent">One</span> task.
+          </div>
+          <div class="serif" id="s4-serif">Close everything else.</div>
+          <div class="dots" id="s4-dots">
+            <div class="dot on"></div>
+            <div class="dot on"></div>
+            <div class="dot"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scene 5: rule 3 -->
+      <div class="scene" id="s5">
+        <div class="ghost" id="s5-ghost">3</div>
+        <div class="scene-content">
+          <div class="label" id="s5-label">Rule <b>03</b> / 03</div>
+          <div class="display rule-title" id="s5-title">
+            <span class="nowrap"><span class="accent">50</span>-minute</span> sprints
+          </div>
+          <div class="meter" id="s5-meter"><div class="meter-fill" id="s5-fill"></div></div>
+          <div class="meter-labels" id="s5-mlabels"><span>00:00</span><span>50:00</span></div>
+        </div>
+      </div>
+
+      <!-- Scene 6: CTA -->
+      <div class="scene" id="s6">
+        <div class="scene-content">
+          <div class="label" id="s6-label">Before you scroll</div>
+          <div class="cta-row">
+            <div class="bookmark" id="s6-mark"></div>
+            <div class="display save" id="s6-save">Save this</div>
+          </div>
+          <div class="serif" id="s6-serif">for tomorrow morning.</div>
+        </div>
+      </div>
+
+      <div class="vignette"></div>
+      <div id="captions"></div>
+
+      <audio
+        id="narration"
+        data-start="0"
+        data-duration="13.43"
+        data-track-index="2"
+        src="narration.wav"
+        data-volume="1"
+      ></audio>
+    </div>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+      var tl = gsap.timeline({ paused: true });
+      var DURATION = 14.6;
+      var ACCENT = "#FF6A2B";
+      var FG = "#F4EDE3";
+
+      // WORDS:BEGIN (generated by scripts/build_voice.py, do not edit by hand)
+      var WORDS = [
+        { text: "Most", start: 0.35, end: 0.64 },
+        { text: "people", start: 0.64, end: 1.0 },
+        { text: "try", start: 1.0, end: 1.34 },
+        { text: "to", start: 1.34, end: 1.52 },
+        { text: "focus", start: 1.52, end: 1.7 },
+        { text: "harder.", start: 1.7, end: 2.151 },
+        { text: "That's", start: 2.431, end: 2.721 },
+        { text: "the", start: 2.721, end: 3.001 },
+        { text: "mistake.", start: 3.001, end: 3.416 },
+        { text: "Here", start: 3.696, end: 4.066 },
+        { text: "are", start: 4.066, end: 4.126 },
+        { text: "three", start: 4.126, end: 4.626 },
+        { text: "rules", start: 4.626, end: 4.866 },
+        { text: "that", start: 4.866, end: 5.206 },
+        { text: "actually", start: 5.206, end: 5.726 },
+        { text: "work.", start: 5.726, end: 5.92 },
+        { text: "One:", start: 6.2, end: 6.51 },
+        { text: "phone", start: 6.51, end: 6.83 },
+        { text: "in", start: 6.83, end: 6.93 },
+        { text: "another", start: 6.93, end: 7.31 },
+        { text: "room.", start: 7.31, end: 7.608 },
+        { text: "Two:", start: 7.888, end: 8.158 },
+        { text: "one", start: 8.158, end: 8.398 },
+        { text: "tab,", start: 8.398, end: 8.658 },
+        { text: "one", start: 8.658, end: 9.118 },
+        { text: "task.", start: 9.118, end: 9.376 },
+        { text: "Three:", start: 9.656, end: 10.066 },
+        { text: "work", start: 10.066, end: 10.286 },
+        { text: "in", start: 10.286, end: 10.486 },
+        { text: "fifty", start: 10.486, end: 10.686 },
+        { text: "minute", start: 10.686, end: 11.166 },
+        { text: "sprints.", start: 11.166, end: 11.565 },
+        { text: "Save", start: 11.845, end: 12.195 },
+        { text: "this", start: 12.195, end: 12.455 },
+        { text: "for", start: 12.455, end: 12.575 },
+        { text: "tomorrow.", start: 12.575, end: 13.152 },
+      ];
+      // WORDS:END
+      var EMPHASIS = { harder: 1, mistake: 1, three: 1, phone: 1, one: 1, fifty: 1, save: 1 };
+
+      // ---------- ambient background ----------
+      tl.to(
+        "#glow",
+        { scale: 1.12, x: 40, duration: 3.65, yoyo: true, repeat: 3, ease: "sine.inOut" },
+        0,
+      );
+      tl.to("#rail", { scaleX: 1, duration: 13.2, ease: "none" }, 0.35);
+      tl.to("#s1-ghost", { y: -60, rotation: -6, duration: 3.6, ease: "sine.inOut" }, 0);
+      tl.to("#s3-ghost", { y: -50, duration: 2.2, ease: "sine.inOut" }, 5.9);
+      tl.to("#s4-ghost", { y: -50, duration: 2.2, ease: "sine.inOut" }, 7.6);
+      tl.to("#s5-ghost", { y: -50, duration: 2.6, ease: "sine.inOut" }, 9.4);
+
+      // ---------- scene 1: hook ----------
+      tl.from("#s1-label", { x: -40, opacity: 0, duration: 0.45, ease: "power2.out" }, 0.15);
+      tl.from("#s1-serif", { y: 40, opacity: 0, duration: 0.55, ease: "power3.out" }, 0.3);
+      tl.from(
+        "#s1-focus",
+        { yPercent: 40, opacity: 0, scale: 0.92, duration: 0.5, ease: "expo.out" },
+        1.45,
+      );
+      tl.from(
+        "#s1-harder",
+        { y: 120, opacity: 0, skewY: 6, duration: 0.45, ease: "back.out(1.6)" },
+        1.68,
+      );
+      // "That's the mistake." — strike it through
+      tl.fromTo(
+        "#s1-strike",
+        { scaleX: 0, rotation: -3 },
+        { scaleX: 1, rotation: -3, duration: 0.35, ease: "power4.out", immediateRender: true },
+        2.95,
+      );
+      tl.to("#s1-harder", { color: "#6E625A", duration: 0.3, ease: "power1.out" }, 3.0);
+
+      // ---------- transitions (vertical push) ----------
+      function push(fromSel, toSel, T) {
+        tl.set(toSel, { opacity: 1, y: 1920, zIndex: 2 }, T);
+        tl.to(toSel, { y: 0, duration: 0.55, ease: "power3.inOut" }, T);
+        tl.to(fromSel, { y: -560, duration: 0.55, ease: "power3.inOut" }, T);
+        tl.set(fromSel, { opacity: 0, zIndex: 1 }, T + 0.56);
+      }
+      push("#s1", "#s2", 3.45);
+      push("#s2", "#s3", 5.95);
+      push("#s3", "#s4", 7.64);
+      push("#s4", "#s5", 9.41);
+      push("#s5", "#s6", 11.6);
+
+      // ---------- scene 2: promise ----------
+      tl.from(
+        "#s2-label",
+        { opacity: 0, letterSpacing: "0.5em", duration: 0.5, ease: "power2.out" },
+        3.8,
+      );
+      tl.from(
+        "#s2-three",
+        { scale: 0.4, opacity: 0, rotation: -12, duration: 0.6, ease: "back.out(1.8)" },
+        4.05,
+      );
+      tl.from("#s2-rules", { x: 80, opacity: 0, duration: 0.45, ease: "expo.out" }, 4.55);
+      tl.from("#s2-serif", { y: 30, opacity: 0, duration: 0.55, ease: "power3.out" }, 4.95);
+
+      // ---------- rule scenes ----------
+      function ruleIn(n, T, eases) {
+        var s = "#s" + n;
+        tl.from(s + "-label", { x: -40, opacity: 0, duration: 0.4, ease: eases[0] }, T);
+        tl.from(s + "-title", { y: 90, opacity: 0, duration: 0.5, ease: eases[1] }, T + 0.08);
+        if (document.querySelector(s + "-serif"))
+          tl.from(s + "-serif", { y: 30, opacity: 0, duration: 0.5, ease: eases[2] }, T + 0.35);
+        if (document.querySelector(s + "-dots"))
+          tl.from(
+            s + "-dots .dot",
+            {
+              scaleX: 0,
+              transformOrigin: "left center",
+              duration: 0.3,
+              stagger: 0.06,
+              ease: "power2.out",
+            },
+            T + 0.45,
+          );
+      }
+      ruleIn(3, 6.3, ["power2.out", "expo.out", "power3.out"]);
+      ruleIn(4, 7.98, ["power3.out", "back.out(1.4)", "power2.out"]);
+      ruleIn(5, 9.75, ["power2.out", "expo.out", "power3.out"]);
+      tl.from("#s5-meter", { opacity: 0, y: 30, duration: 0.4, ease: "power2.out" }, 10.1);
+      tl.from("#s5-mlabels", { opacity: 0, duration: 0.4, ease: "sine.out" }, 10.25);
+      tl.to("#s5-fill", { scaleX: 1, duration: 1.2, ease: "power2.inOut" }, 10.4);
+
+      // ---------- scene 6: CTA (final scene — exits allowed) ----------
+      tl.from("#s6-label", { opacity: 0, y: -20, duration: 0.4, ease: "power2.out" }, 11.95);
+      tl.from("#s6-mark", { yPercent: -120, opacity: 0, duration: 0.55, ease: "bounce.out" }, 11.9);
+      tl.from("#s6-save", { x: 70, opacity: 0, duration: 0.45, ease: "expo.out" }, 12.0);
+      tl.from("#s6-serif", { y: 30, opacity: 0, duration: 0.5, ease: "power3.out" }, 12.5);
+      tl.to(
+        "#s6 .scene-content",
+        { opacity: 0, y: -30, duration: 0.55, ease: "power2.in" },
+        DURATION - 0.6,
+      );
+      tl.to("#glow", { opacity: 0, duration: 0.55, ease: "power1.in" }, DURATION - 0.6);
+
+      // ---------- captions ----------
+      var groups = [];
+      var cur = [];
+      WORDS.forEach(function (w, i) {
+        cur.push(w);
+        var next = WORDS[i + 1];
+        var punct = /[.,:!?]$/.test(w.text);
+        var pause = next && next.start - w.end > 0.15;
+        if (punct || pause || cur.length === 3 || !next) {
+          groups.push(cur);
+          cur = [];
+        }
+      });
+
+      var capRoot = document.getElementById("captions");
+      groups.forEach(function (g, gi) {
+        var el = document.createElement("div");
+        el.className = "cg";
+        el.id = "cg-" + gi;
+        g.forEach(function (w, wi) {
+          var span = document.createElement("span");
+          span.className = "cw";
+          span.id = "cw-" + gi + "-" + wi;
+          span.textContent = w.text.replace(/[,:]$/, "");
+          el.appendChild(span);
+        });
+        capRoot.appendChild(el);
+
+        var text = g
+          .map(function (w) {
+            return w.text;
+          })
+          .join(" ")
+          .toUpperCase();
+        if (window.__hyperframes && window.__hyperframes.fitTextFontSize) {
+          var fit = window.__hyperframes.fitTextFontSize(text, {
+            fontFamily: "Anton",
+            fontWeight: 400,
+            maxWidth: 900 / 1.12,
+            baseFontSize: 92,
+            minFontSize: 56,
+          });
+          el.style.fontSize = fit.fontSize + "px";
+        }
+
+        var start = g[0].start;
+        var nextG = groups[gi + 1];
+        var end = nextG
+          ? Math.min(nextG[0].start - 0.1, g[g.length - 1].end + 0.35)
+          : Math.min(DURATION - 0.7, g[g.length - 1].end + 0.6);
+
+        tl.fromTo(
+          el,
+          { opacity: 0, y: 24, scale: 0.94 },
+          { opacity: 1, y: 0, scale: 1, duration: 0.14, ease: "back.out(2)" },
+          start - 0.06,
+        );
+        g.forEach(function (w, wi) {
+          var key = w.text.toLowerCase().replace(/[^a-z]/g, "");
+          var hot = EMPHASIS[key] ? ACCENT : FG;
+          var sel = "#cw-" + gi + "-" + wi;
+          tl.to(
+            sel,
+            { opacity: 1, color: ACCENT, scale: 1.12, duration: 0.1, ease: "back.out(3)" },
+            w.start,
+          );
+          tl.to(
+            sel,
+            { color: hot, scale: 1, duration: 0.16, ease: "power2.out" },
+            Math.max(w.start + 0.1, Math.min(w.end, end - 0.16)),
+          );
+        });
+        tl.to(el, { opacity: 0, scale: 0.96, duration: 0.12, ease: "power2.in" }, end - 0.12);
+        tl.set(el, { opacity: 0, visibility: "hidden" }, end);
+      });
+
+      // caption self-lint
+      groups.forEach(function (g, gi) {
+        var el = document.getElementById("cg-" + gi);
+        var nextG = groups[gi + 1];
+        var end = nextG
+          ? Math.min(nextG[0].start - 0.1, g[g.length - 1].end + 0.35)
+          : Math.min(DURATION - 0.7, g[g.length - 1].end + 0.6);
+        tl.seek(end + 0.01);
+        var cs = window.getComputedStyle(el);
+        if (cs.opacity !== "0" && cs.visibility !== "hidden") {
+          console.warn(
+            "[caption-lint] group " + gi + " still visible at t=" + (end + 0.01).toFixed(2),
+          );
+        }
+      });
+      tl.seek(0);
+
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>
