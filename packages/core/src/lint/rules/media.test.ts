@@ -2,6 +2,33 @@ import { describe, it, expect } from "vitest";
 import { lintHyperframeHtml } from "../hyperframeLinter.js";
 
 describe("media rules", () => {
+  it("does not flag a video placed directly in a timed composition root", () => {
+    const html = `
+<html><body>
+  <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1080" data-height="1920">
+    <video id="v1" src="clip.mp4" data-start="0" data-duration="10" data-track-index="0" muted playsinline></video>
+  </div>
+  <script>window.__timelines = window.__timelines || {}; window.__timelines["main"] = gsap.timeline({ paused: true });</script>
+</body></html>`;
+    const result = lintHyperframeHtml(html);
+    expect(result.findings.find((f) => f.code === "video_nested_in_timed_element")).toBeUndefined();
+  });
+
+  it("reports error for a video nested inside a timed clip div", () => {
+    const html = `
+<html><body>
+  <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1080" data-height="1920">
+    <div id="wrap" class="clip" data-start="0" data-duration="10" data-track-index="1">
+      <video id="v1" src="clip.mp4" data-start="0" data-duration="10" data-track-index="0" muted playsinline></video>
+    </div>
+  </div>
+  <script>window.__timelines = window.__timelines || {}; window.__timelines["main"] = gsap.timeline({ paused: true });</script>
+</body></html>`;
+    const result = lintHyperframeHtml(html);
+    const finding = result.findings.find((f) => f.code === "video_nested_in_timed_element");
+    expect(finding).toBeDefined();
+    expect(finding?.message).toContain('id="wrap"');
+  });
   it("reports error for duplicate media ids", () => {
     const html = `
 <html><body>

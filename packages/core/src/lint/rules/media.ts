@@ -82,6 +82,9 @@ export const mediaRules: Array<(ctx: LintContext) => HyperframeLintFinding[]> = 
     const timedTagPositions: Array<{ name: string; start: number; id?: string }> = [];
     for (const tag of tags) {
       if (tag.name === "video" || tag.name === "audio") continue;
+      // A composition root is the stage itself: media placed directly inside it
+      // is the documented layout, not a nested clip.
+      if (readAttr(tag.raw, "data-composition-id")) continue;
       if (readAttr(tag.raw, "data-start")) {
         timedTagPositions.push({
           name: tag.name,
